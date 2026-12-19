@@ -29,7 +29,7 @@ From code:
 ```python
 from main import run
 
-code = run(["--format ndjson", "sample.toml"])
+code = run(["--format", "ndjson", "sample.toml"])
 raise SystemExit(code)
 ```
 
