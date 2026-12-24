@@ -1,88 +1,88 @@
 # weniq
 
-weniq is a Python utility that inspects TOML files for literal score issues and returns a precise exit code.
+Small TypeScript command for xpath probe across XML documents, written so the output can be committed and diffed.
 
-weniq - literal score for TOML files, in Python
+weniq - xpath probe for XML documents, in TypeScript
 
+## More docs
 
-## Documentation
-
-- [Usage guide](./USAGE.md): commands, flags and exit codes
-- [Design notes](./DESIGN.md): scope and the decisions behind the output format
-- [FAQ](./FAQ.md): common questions about literal score
-- [Changelog](./CHANGELOG.md): what changed in each release
-- [Examples](./EXAMPLES.md): sample inputs and the reports they produce
-- [Releases](https://github.com/gomyx/weniq/releases) and [wiki](https://github.com/gomyx/weniq/wiki)
-
-## Motivation
-
-Background. Local date-times carry no offset and are easy to misread as UTC. On top of that, dotted keys and table headers can define the same table in conflicting ways.
+- [Usage](./USAGE.md)
+- [Design](./DESIGN.md)
 
 ## Running it
 
 ```sh
-python -m weniq sample.toml
+npx weniq sample.xml
 ```
 
 From code:
 
-```python
-from main import run
+```ts
+import { run } from "./index";
 
-code = run(["--format", "ndjson", "sample.toml"])
-raise SystemExit(code)
+process.exitCode = run(["--write", "sample.xml"]);
 ```
 
 Exit codes: 0 clean, 1 findings, 2 unreadable input.
 
-## What it catches
+## Motivation
 
-- Inline tables cannot span multiple lines in TOML 1.0.
-- A table cannot be defined twice, even with the same keys.
-- Integers are 64-bit, so larger values must be strings.
+The short version: an XML declaration's encoding must match the actual bytes. Also, namespace prefixes are arbitrary; only the URI identifies the namespace.
 
 ## Getting it
 
 ```sh
-pip install git+https://github.com/gomyx/weniq
+npm install github:gomyx/weniq
 ```
 
-Single file, standard library only. Works on Python 3.10 or newer.
+Single file, standard library only. Works on Node 20 or newer.
+
+## What it catches
+
+- Attribute order is not significant, so canonical form needs sorting.
+- External entities can read local files if the parser resolves them (XXE).
+- CDATA sections and escaped text are equivalent after parsing.
 
 ## Flags
 
 | Option | Effect |
 |---|---|
 | `--write` | save a repaired copy as <input>.fixed |
-| `-` | read from stdin |
-| `--fail-fast` | stop at the first finding |
-| `--limit N` | inspect at most N tables |
 | `--format ndjson` | one JSON object per finding |
+| `--silent` | suppress output; rely on the exit code |
 
 ## Known gaps
 
-Speed is secondary to correct, repeatable results.
+Malformed elements are flagged, not repaired.
+
+## Questions
+
+**How big can inputs be?**
+Inputs are processed element by element, so size is bounded by disk, not memory.
+
+**Why one file?**
+So it can be vendored into a repo and reviewed in a few minutes.
+
+**Will it modify my XML documents?**
+No. `--write` creates a separate file and leaves the original alone.
+
 
 ## Helping out
 
-Patches with a fixture are easy to merge.
+If it mis-reports something, attach the input; that is all I need.
 
-## Notes on TOML files
+## Notes on XML documents
 
-Local date-times carry no offset and are easy to misread as UTC. Dotted keys and table headers can define the same table in conflicting ways. Inline tables cannot span multiple lines in TOML 1.0. A table cannot be defined twice, even with the same keys. Integers are 64-bit, so larger values must be strings. Arrays of tables ([[x]]) and plain arrays look similar but behave differently.
+An XML declaration's encoding must match the actual bytes. Namespace prefixes are arbitrary; only the URI identifies the namespace. Attribute order is not significant, so canonical form needs sorting. External entities can read local files if the parser resolves them (XXE). CDATA sections and escaped text are equivalent after parsing. Whitespace between elements may or may not be significant.
 
 ## Sample output
 
 ```
-weniq [repair] table #1: local date-times carry no offset and are easy to misread as 
-weniq [pass] table #2: dotted keys and table headers can define the same table in c
-weniq [pass] table #3: inline tables cannot span multiple lines in TOML 1.0
-weniq [note] table #4: a table cannot be defined twice, even with the same keys
-weniq [pass] table #5: integers are 64-bit, so larger values must be strings
-weniq [note] table #6: arrays of tables ([[x]]) and plain arrays look similar but b
-weniq [repair] table #7: local date-times carry no offset and are easy to misread as 
-weniq [note] table #8: dotted keys and table headers can define the same table in c
-weniq [pass] table #9: inline tables cannot span multiple lines in TOML 1.0
+weniq [pass] element #1: an XML declaration's encoding must match the actual bytes
+weniq [repair] element #2: namespace prefixes are arbitrary; only the URI identifies th
+weniq [repair] element #3: attribute order is not significant, so canonical form needs 
+weniq [note] element #4: external entities can read local files if the parser resolve
+weniq [repair] element #5: CDATA sections and escaped text are equivalent after parsing
 ```
 
 ## Tests
@@ -91,8 +91,8 @@ Each rule has a fixture under tests/ and an expected report; the runner diffs th
 
 ## Choices made
 
-Ambiguity is reported, never guessed. Flags only, no config file. Output is ordered and reproducible.
+Findings go to stdout, diagnostics to stderr. Strict by default, with flags to loosen. Output is ordered and reproducible.
 
 ## History
 
-- v0.1.0: initial tagged release.
+- main: work in progress.
